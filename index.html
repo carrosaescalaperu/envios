@@ -465,6 +465,13 @@
               Datos del Destinatario <span class="text-rose-500">*</span>
             </label>
             <textarea id="client-raw-data" required rows="4" placeholder="NOMBRE: BERECHE CABRALES XIMENA SAMAÍ&#10;DNI: 61047570&#10;CEL: 904735702&#10;📍 DESTINO&#10;CHULUCANAS HUANCAVELICA" class="w-full border border-slate-300 rounded-2xl p-4 text-sm font-mono text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors leading-relaxed"></textarea>
+
+            <div class="pt-2">
+              <label for="order-code" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+                Código
+              </label>
+              <input type="text" id="order-code" autocomplete="off" placeholder="Ej. ABC123" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
           </div>
 
           <!-- Selector de Courier y Anotaciones -->
@@ -1099,6 +1106,7 @@
         productDesc: document.getElementById('product-desc').value.trim(),
         productImages: [...currentUploadedImages],
         rawCustomerData: document.getElementById('client-raw-data').value.trim(),
+        code: document.getElementById('order-code').value.trim(),
         courier: courierRadio ? courierRadio.value : 'Shalom',
         notes: notesVal,
         olvaOfficialLabel: null,
@@ -1360,6 +1368,11 @@
                 <span class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Artículo a despachar:</span>
                 <p class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(order.productDesc)}</p>
               </div>
+              ${order.code ? `
+              <div>
+                <span class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Código:</span>
+                <p class="text-sm font-black text-slate-900 leading-snug uppercase">${escapeHtml(order.code)}</p>
+              </div>` : ''}
 
               ${olvaLabelSection}
               ${packedPhotoSection}
@@ -1587,6 +1600,7 @@
                 <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
                   ${escapeHtml(order.productDesc || 'Sin descripción')}
                 </div>
+                ${order.code ? `<div style="font-size: 11px; font-weight: 900; color: #334155; margin-bottom: 6px;">CÓDIGO: ${escapeHtml(order.code)}</div>` : ''}
                 
                 ${order.notes && order.notes.trim().length > 0 ? `
                   <div style="font-size: 11px; background: #fee2e2; color: #b91c1c; padding: 4px 8px; border-radius: 8px; margin-bottom: 6px; font-weight: 800; border: 1px solid #fca5a5;">
@@ -1723,6 +1737,9 @@
             <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               PRODUCTO: <span style="font-weight: 700; color: #1e293b;">${escapeHtml(order.productDesc)}</span>
             </div>
+            ${order.code ? `<div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              CÓDIGO: <span style="font-weight: 900; color: #0f172a;">${escapeHtml(order.code)}</span>
+            </div>` : ''}
           </div>
         </div>
       `;
@@ -1749,6 +1766,7 @@
               <span>ARTÍCULO: ${escapeHtml(order.productDesc)}</span>
               <span style="color: #64748b;">✂️ CORTAR POR LA LÍNEA</span>
             </div>
+            ${order.code ? `<div style="font-size: 9px; font-weight: 900; color: #0f172a; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">CÓDIGO: ${escapeHtml(order.code)}</div>` : ''}
           </div>
         </div>
       `;
