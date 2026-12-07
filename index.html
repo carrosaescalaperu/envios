@@ -162,6 +162,46 @@
       letter-spacing: -0.1px;
     }
 
+    /* Datos del destinatario: copiar línea por línea */
+    .recipient-line {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e293b;
+      line-height: 1.35;
+      word-break: break-word;
+      transition: background-color 0.15s;
+    }
+    .recipient-line:hover { background-color: #e0e7ff; }
+    .recipient-line.copied { background-color: #d1fae5; }
+    .recipient-label {
+      -webkit-user-select: none;
+      user-select: none;
+      flex-shrink: 0;
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .recipient-value { flex: 1; -webkit-user-select: text; user-select: text; }
+    .recipient-copy-icon { opacity: 0; font-size: 11px; -webkit-user-select: none; user-select: none; }
+    .recipient-line:hover .recipient-copy-icon { opacity: 0.7; }
+    .recipient-heading {
+      padding: 4px 8px 0 8px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #94a3b8;
+      text-transform: uppercase;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     /* Pantalla de Bloqueo por PIN */
     #pin-lock-screen {
       position: fixed;
@@ -409,8 +449,8 @@
             <div>
               <label class="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">ID de Pedido</label>
               <div class="relative">
-                <input type="text" id="order-id" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-base">
-                <button type="button" onclick="generateNewOrderId()" title="Generar nuevo ID" class="absolute right-2.5 top-2.5 text-xs text-slate-500 hover:text-indigo-600 font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-sm">
+                <input type="text" id="order-id" required oninput="markOrderIdManual()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-base">
+                <button type="button" onclick="forceSequentialOrderId()" title="Generar nuevo ID" class="absolute right-2.5 top-2.5 text-xs text-slate-500 hover:text-indigo-600 font-semibold bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-sm">
                   🔄 Nuevo
                 </button>
               </div>
@@ -454,9 +494,9 @@
           <!-- Descripción del artículo -->
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
-              Producto <span class="text-rose-500">*</span>
+              Producto <span class="text-slate-400 normal-case font-semibold">(opcional)</span>
             </label>
-            <input type="text" id="product-desc" required placeholder="Ej. Nissan Skyline GT-R R34 Azul 1:24" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+            <input type="text" id="product-desc" placeholder="Ej. Nissan Skyline GT-R R34 Azul 1:24" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
           </div>
 
           <!-- Casilla Única de Datos del Destinatario -->
@@ -464,7 +504,7 @@
             <label for="client-raw-data" class="block text-xs font-bold text-slate-700 uppercase tracking-wide">
               Datos del Destinatario <span class="text-rose-500">*</span>
             </label>
-            <textarea id="client-raw-data" required rows="4" placeholder="NOMBRE: BERECHE CABRALES XIMENA SAMAÍ&#10;DNI: 61047570&#10;CEL: 904735702&#10;📍 DESTINO&#10;CHULUCANAS HUANCAVELICA" class="w-full border border-slate-300 rounded-2xl p-4 text-sm font-mono text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors leading-relaxed"></textarea>
+            <textarea id="client-raw-data" required rows="4" oninput="syncOrderIdFromData()" placeholder="NOMBRE: BERECHE CABRALES XIMENA SAMAÍ&#10;DNI: 61047570&#10;CEL: 904735702&#10;📍 DESTINO&#10;CHULUCANAS HUANCAVELICA" class="w-full border border-slate-300 rounded-2xl p-4 text-sm font-mono text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors leading-relaxed"></textarea>
 
             <div class="pt-2">
               <label for="order-code" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
@@ -651,6 +691,106 @@
       </button>
       <img id="modal-image" src="" alt="Vista ampliada" class="max-h-[85vh] w-auto mx-auto object-contain rounded-xl">
     </div>
+  </div>
+
+  <!-- Modal para Editar Pedido -->
+  <div id="edit-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-start justify-center p-3 md:p-6 overflow-y-auto no-print">
+    <form id="edit-form" onsubmit="saveEditedOrder(event)" class="bg-white rounded-3xl max-w-2xl w-full my-auto shadow-2xl border border-slate-100 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <span class="text-xs uppercase tracking-wider text-rose-400 font-bold">Modo Despacho</span>
+          <h3 class="text-lg font-bold">Editar pedido <span id="edit-modal-title-id" class="text-indigo-300"></span></h3>
+        </div>
+        <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-xl transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div>
+          <label for="edit-id" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">ID de Pedido</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="edit-id" required class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-black text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-base">
+            <button type="button" onclick="useEditPhoneAsId()" class="text-xs font-bold text-slate-600 hover:text-indigo-700 bg-white border border-slate-200 rounded-xl px-3 py-2.5 shadow-sm whitespace-nowrap">📞 Usar celular</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="edit-product" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+              Producto <span class="text-slate-400 normal-case font-semibold">(opcional)</span>
+            </label>
+            <input type="text" id="edit-product" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+          <div>
+            <label for="edit-code" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Código</label>
+            <input type="text" id="edit-code" autocomplete="off" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-raw" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
+            Datos del Destinatario <span class="text-rose-500">*</span>
+          </label>
+          <textarea id="edit-raw" required rows="5" class="w-full border border-slate-300 rounded-2xl p-4 text-sm font-mono text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Método de Envío / Courier</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="relative flex items-center justify-center p-3 rounded-xl border-2 border-slate-200 cursor-pointer select-none">
+              <input type="radio" name="edit-courier" value="Shalom" class="peer sr-only">
+              <span class="font-black text-xs text-slate-900">SHALOM</span>
+              <div class="absolute inset-0 rounded-xl border-2 border-transparent peer-checked:border-rose-600 peer-checked:bg-rose-50/40 pointer-events-none"></div>
+            </label>
+            <label class="relative flex items-center justify-center p-3 rounded-xl border-2 border-slate-200 cursor-pointer select-none">
+              <input type="radio" name="edit-courier" value="Olva" class="peer sr-only">
+              <span class="font-black text-xs text-slate-900">OLVA</span>
+              <div class="absolute inset-0 rounded-xl border-2 border-transparent peer-checked:border-amber-500 peer-checked:bg-amber-50/40 pointer-events-none"></div>
+            </label>
+            <label class="relative flex items-center justify-center p-3 rounded-xl border-2 border-slate-200 cursor-pointer select-none">
+              <input type="radio" name="edit-courier" value="Motorizado" class="peer sr-only">
+              <span class="font-black text-xs text-slate-900">MOTORIZADO</span>
+              <div class="absolute inset-0 rounded-xl border-2 border-transparent peer-checked:border-emerald-600 peer-checked:bg-emerald-50/40 pointer-events-none"></div>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-notes" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Anotaciones</label>
+          <textarea id="edit-notes" rows="2" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+              Fotos o Capturas del Producto <span class="text-rose-500">*</span>
+            </label>
+            <span id="edit-photo-count" class="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 fotos</span>
+          </div>
+          <div id="edit-dropzone" tabindex="0"
+               onclick="document.getElementById('edit-file-input').click()"
+               ondragover="event.preventDefault()"
+               ondrop="handleEditDrop(event)"
+               class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/40 hover:bg-indigo-50/70 rounded-2xl p-3 text-center cursor-pointer outline-none transition-all">
+            <input type="file" id="edit-file-input" accept="image/*" multiple class="hidden" onchange="handleEditFileSelect(event)">
+            <p class="text-sm font-semibold text-slate-800">Pega la captura (Ctrl+V), arrastra o toca para subir</p>
+          </div>
+          <div id="edit-thumbs" class="hidden mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-3"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
+        <button type="button" onclick="closeEditModal()" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+          Cancelar
+        </button>
+        <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold text-sm shadow-md transition-all">
+          ✓ Guardar cambios
+        </button>
+      </div>
+    </form>
   </div>
 
   <!-- Modal de Confirmación para Borrar Pedido -->
@@ -939,14 +1079,84 @@
       if (badgeOlvaReady) badgeOlvaReady.textContent = `${olvaReady}/${olvaTotal}`;
     }
 
-    function generateNewOrderId() {
-      const orders = getOrders();
+    let orderIdManuallyEdited = false;
+
+    // Siguiente ID correlativo (#1001, #1002...). Ignora los IDs que son celulares.
+    function nextSequentialOrderId() {
+      const orders = window.getOrders ? window.getOrders() : [];
       let maxNum = 1000;
       orders.forEach(o => {
-        const num = parseInt(o.id.replace('#', ''), 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
+        if (!/^#\d+$/.test(String(o.id))) return;
+        const num = parseInt(String(o.id).slice(1), 10);
+        if (num > maxNum) maxNum = num;
       });
-      document.getElementById('order-id').value = `#${maxNum + 1}`;
+      return `#${maxNum + 1}`;
+    }
+
+    function generateNewOrderId() {
+      orderIdManuallyEdited = false;
+      document.getElementById('order-id').value = nextSequentialOrderId();
+    }
+
+    function forceSequentialOrderId() {
+      orderIdManuallyEdited = true;
+      document.getElementById('order-id').value = nextSequentialOrderId();
+    }
+
+    function markOrderIdManual() {
+      orderIdManuallyEdited = true;
+    }
+
+    // Si el ID ya existe (cliente repetido) agrega -2, -3...
+    function makeUniqueOrderId(baseId, ignoreId = null) {
+      const orders = window.getOrders ? window.getOrders() : [];
+      const taken = new Set(orders.map(o => o.id).filter(id => id !== ignoreId));
+      if (!taken.has(baseId)) return baseId;
+      let n = 2;
+      while (taken.has(`${baseId}-${n}`)) n++;
+      return `${baseId}-${n}`;
+    }
+
+    function resolveFinalOrderId(id) {
+      const orders = window.getOrders ? window.getOrders() : [];
+      if (!orders.some(o => o.id === id)) return id;
+      if (/^#\d+$/.test(id)) return nextSequentialOrderId();
+      return makeUniqueOrderId(id);
+    }
+
+    // Saca el celular (9 dígitos que empiezan en 9) del texto pegado de WhatsApp
+    function extractPhoneForId(rawText) {
+      if (!rawText) return null;
+      const normalize = (txt) => {
+        let d = String(txt).replace(/\D/g, '');
+        if (d.length === 11 && d.startsWith('51')) d = d.slice(2);
+        return (d.length === 9 && d.startsWith('9')) ? d : null;
+      };
+      const lines = String(rawText).split(/\r?\n/);
+      // 1) Línea con etiqueta de celular (CEL, CELULAR, TEL, WHATSAPP...)
+      for (const line of lines) {
+        if (/\b(cel|cell|celular|tel|tlf|telefono|teléfono|whatsapp|wsp|wasap|contacto)\b/i.test(line)) {
+          const p = normalize(line);
+          if (p) return p;
+        }
+      }
+      // 2) Línea que es solo un número
+      for (const line of lines) {
+        if (/^[\s+\-()\d]+$/.test(line)) {
+          const p = normalize(line);
+          if (p) return p;
+        }
+      }
+      // 3) Cualquier número de 9 dígitos que empiece en 9
+      const m = String(rawText).match(/(?:^|\D)(9\d{8})(?!\d)/);
+      return m ? m[1] : null;
+    }
+
+    function syncOrderIdFromData() {
+      if (orderIdManuallyEdited) return;
+      const raw = document.getElementById('client-raw-data').value;
+      const phone = extractPhoneForId(raw);
+      document.getElementById('order-id').value = phone ? makeUniqueOrderId(phone) : nextSequentialOrderId();
     }
 
     function updateCurrentDateString() {
@@ -980,6 +1190,14 @@
       }
 
       if (!pastedImageFile) return;
+
+      const editModalEl = document.getElementById('edit-modal');
+      if (editModalEl && !editModalEl.classList.contains('hidden')) {
+        e.preventDefault();
+        addEditImageFile(pastedImageFile);
+        showToast('📸 Foto agregada al pedido');
+        return;
+      }
 
       if (activePackedPastingOrderId) {
         e.preventDefault();
@@ -1100,7 +1318,7 @@
       const notesVal = document.getElementById('order-notes').value.trim();
 
       const newOrder = {
-        id: document.getElementById('order-id').value.trim() || `#${Date.now().toString().slice(-4)}`,
+        id: resolveFinalOrderId(document.getElementById('order-id').value.trim() || `#${Date.now().toString().slice(-4)}`),
         createdAt: document.getElementById('order-date').value,
         timestamp: Date.now(),
         productDesc: document.getElementById('product-desc').value.trim(),
@@ -1205,6 +1423,213 @@
       if (match && match[1]) return match[1];
       const generalDigits = rawText.match(/\b(9\d{8})\b/);
       return generalDigits ? generalDigits[1] : null;
+    }
+
+    // ---------- Copiar datos del destinatario línea por línea ----------
+    function renderRecipientLines(rawText) {
+      const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      return lines.map(line => {
+        if (/^(?:📍\s*)?destino\s*:?$/i.test(line)) {
+          return `<div class="recipient-heading">📍 Destino</div>`;
+        }
+        const m = line.match(/^([^:\d]{2,25}):\s*(.+)$/);
+        const label = m ? m[1].trim() : '';
+        const value = m ? m[2].trim() : line;
+        return `
+          <div class="recipient-line" data-copy="${escapeHtml(value)}" onclick="copyRecipientLine(this)" title="Clic para copiar">
+            ${label ? `<span class="recipient-label">${escapeHtml(label)}:</span>` : ''}
+            <span class="recipient-value">${escapeHtml(value)}</span>
+            <span class="recipient-copy-icon">📋</span>
+          </div>`;
+      }).join('');
+    }
+
+    async function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (err) { /* usa el método alterno */ }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    async function copyRecipientLine(el) {
+      // Si está seleccionando texto a mano, no pisar su selección
+      const sel = window.getSelection ? String(window.getSelection()) : '';
+      if (sel && sel.length > 0) return;
+      const text = el.dataset.copy || '';
+      const ok = await copyTextToClipboard(text);
+      if (ok) {
+        el.classList.add('copied');
+        setTimeout(() => el.classList.remove('copied'), 700);
+        showToast(`📋 Copiado: ${text.length > 40 ? text.slice(0, 40) + '…' : text}`);
+      } else {
+        showToast('⚠️ No se pudo copiar. Selecciona el texto manualmente.');
+      }
+    }
+
+    async function copyAllRecipientData(orderId) {
+      const target = getOrders().find(o => o.id === orderId);
+      if (!target) return;
+      const ok = await copyTextToClipboard(target.rawCustomerData || '');
+      showToast(ok ? '📋 Datos completos copiados' : '⚠️ No se pudo copiar');
+    }
+
+    // ---------- Editar pedido (Modo Despacho) ----------
+    let editingOrderId = null;
+    let editImages = [];
+
+    function openEditModal(orderId) {
+      const order = getOrders().find(o => o.id === orderId);
+      if (!order) {
+        showToast('⚠️ No se encontró el pedido.');
+        return;
+      }
+      editingOrderId = orderId;
+      editImages = [...(order.productImages || (order.productImage ? [order.productImage] : []))];
+
+      document.getElementById('edit-modal-title-id').textContent = order.id;
+      document.getElementById('edit-id').value = order.id;
+      document.getElementById('edit-product').value = order.productDesc || '';
+      document.getElementById('edit-code').value = order.code || '';
+      document.getElementById('edit-raw').value = order.rawCustomerData || '';
+      document.getElementById('edit-notes').value = order.notes || '';
+      const radio = document.querySelector(`input[name="edit-courier"][value="${order.courier}"]`);
+      if (radio) radio.checked = true;
+      renderEditThumbs();
+
+      const modal = document.getElementById('edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      editingOrderId = null;
+      editImages = [];
+      const modal = document.getElementById('edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderEditThumbs() {
+      const container = document.getElementById('edit-thumbs');
+      const badge = document.getElementById('edit-photo-count');
+      badge.textContent = `${editImages.length} foto${editImages.length === 1 ? '' : 's'}`;
+      if (editImages.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      container.innerHTML = editImages.map((src, idx) => `
+        <div class="relative bg-white rounded-xl border border-slate-200 p-1.5 shadow-sm">
+          <img src="${src}" alt="Foto ${idx + 1}" class="w-full h-24 object-contain rounded-lg bg-slate-50">
+          <span class="absolute bottom-2 left-2 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded font-bold">#${idx + 1}</span>
+          <button type="button" onclick="removeEditImage(${idx})" title="Quitar foto" class="absolute -top-2 -right-2 bg-rose-500 hover:bg-rose-600 text-white rounded-full p-1 shadow-md transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addEditImageFile(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) return;
+      compressImage(file).then((b64) => {
+        editImages.push(b64);
+        renderEditThumbs();
+      });
+    }
+
+    function handleEditFileSelect(event) {
+      if (event.target.files && event.target.files.length > 0) {
+        Array.from(event.target.files).forEach(addEditImageFile);
+      }
+      event.target.value = '';
+    }
+
+    function handleEditDrop(event) {
+      event.preventDefault();
+      if (event.dataTransfer && event.dataTransfer.files) {
+        Array.from(event.dataTransfer.files).forEach(addEditImageFile);
+      }
+    }
+
+    function removeEditImage(idx) {
+      editImages.splice(idx, 1);
+      renderEditThumbs();
+    }
+
+    function useEditPhoneAsId() {
+      const phone = extractPhoneForId(document.getElementById('edit-raw').value);
+      if (!phone) {
+        showToast('⚠️ No encontré un celular en los datos.');
+        return;
+      }
+      document.getElementById('edit-id').value = makeUniqueOrderId(phone, editingOrderId);
+    }
+
+    async function saveEditedOrder(event) {
+      event.preventDefault();
+      if (!editingOrderId) return;
+
+      if (editImages.length === 0) {
+        showToast('⚠️ El pedido debe tener al menos 1 foto del producto.');
+        return;
+      }
+
+      const orders = getOrders();
+      const target = orders.find(o => o.id === editingOrderId);
+      if (!target) {
+        showToast('⚠️ No se encontró el pedido (¿fue borrado?).');
+        closeEditModal();
+        return;
+      }
+
+      const oldId = target.id;
+      const newId = document.getElementById('edit-id').value.trim() || oldId;
+      if (newId !== oldId && orders.some(o => o.id === newId)) {
+        showToast(`⚠️ Ya existe un pedido con el ID ${newId}.`);
+        return;
+      }
+
+      const courierRadio = document.querySelector('input[name="edit-courier"]:checked');
+      target.id = newId;
+      target.productDesc = document.getElementById('edit-product').value.trim();
+      target.code = document.getElementById('edit-code').value.trim();
+      target.rawCustomerData = document.getElementById('edit-raw').value.trim();
+      target.notes = document.getElementById('edit-notes').value.trim();
+      target.courier = courierRadio ? courierRadio.value : target.courier;
+      target.productImages = [...editImages];
+
+      if (window.saveOrders) window.saveOrders(orders);
+      // Si cambió el ID hay que borrar el documento viejo de la nube
+      if (newId !== oldId && window.deleteOrderFromCloud) {
+        await window.deleteOrderFromCloud(oldId);
+      }
+
+      closeEditModal();
+      renderOrders();
+      updatePendingCounter();
+      updateCourierExportCounters();
+      showToast(`✅ Pedido ${newId} actualizado`);
     }
 
     function createOrderCardHtml(order) {
@@ -1364,10 +1789,11 @@
 
             <div class="p-4 space-y-3">
               ${galleryHtml}
+              ${order.productDesc ? `
               <div>
                 <span class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Artículo a despachar:</span>
                 <p class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(order.productDesc)}</p>
-              </div>
+              </div>` : ''}
               ${order.code ? `
               <div>
                 <span class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Código:</span>
@@ -1389,10 +1815,14 @@
             ` : ''}
 
             <div class="px-4 pb-3 border-t border-slate-100 pt-3">
-              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Datos del Destinatario:</span>
-              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-                <pre class="text-xs font-sans font-semibold text-slate-800 whitespace-pre-wrap leading-relaxed select-all">${escapeHtml(order.rawCustomerData)}</pre>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Datos del Destinatario:</span>
+                <button type="button" onclick="copyAllRecipientData('${order.id}')" class="text-[11px] font-bold text-indigo-600 hover:underline">Copiar todo</button>
               </div>
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-1.5">
+                ${renderRecipientLines(order.rawCustomerData)}
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1">Toca una línea para copiar solo ese dato.</p>
             </div>
           </div>
 
@@ -1419,6 +1849,10 @@
                 <button onclick="updateOrderStatus('${order.id}', 'packed')" class="text-slate-500 hover:text-slate-800 text-[11px] font-normal underline">Deshacer</button>
               </div>
             `}
+
+            <button onclick="openEditModal('${order.id}')" class="w-full text-xs font-bold py-2 px-3 rounded-xl border border-indigo-200 text-indigo-700 bg-white hover:bg-indigo-50 transition-colors flex items-center justify-center gap-1.5">
+              ✏️ Editar Pedido
+            </button>
 
             <button onclick="promptDeleteOrder('${order.id}')" class="w-full text-xs font-bold py-1.5 px-3 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition-colors flex items-center justify-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1597,9 +2031,9 @@
                     ${order.courier ? order.courier.toUpperCase() : 'ENVÍO'}
                   </span>
                 </div>
-                <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
-                  ${escapeHtml(order.productDesc || 'Sin descripción')}
-                </div>
+                ${order.productDesc ? `<div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
+                  ${escapeHtml(order.productDesc)}
+                </div>` : ''}
                 ${order.code ? `<div style="font-size: 11px; font-weight: 900; color: #334155; margin-bottom: 6px;">CÓDIGO: ${escapeHtml(order.code)}</div>` : ''}
                 
                 ${order.notes && order.notes.trim().length > 0 ? `
@@ -1734,9 +2168,9 @@
             <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               ID: <span style="font-weight: 700; color: #1e293b;">${escapeHtml(order.id)}</span>
             </div>
-            <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            ${order.productDesc ? `<div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               PRODUCTO: <span style="font-weight: 700; color: #1e293b;">${escapeHtml(order.productDesc)}</span>
-            </div>
+            </div>` : ''}
             ${order.code ? `<div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               CÓDIGO: <span style="font-weight: 900; color: #0f172a;">${escapeHtml(order.code)}</span>
             </div>` : ''}
@@ -1763,7 +2197,7 @@
             </div>
 
             <div style="font-size: 9px; font-weight: 800; color: #0f172a; padding: 2px 4px; border-top: 1px dashed #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; justify-content: space-between;">
-              <span>ARTÍCULO: ${escapeHtml(order.productDesc)}</span>
+              <span>${order.productDesc ? 'ARTÍCULO: ' + escapeHtml(order.productDesc) : ''}</span>
               <span style="color: #64748b;">✂️ CORTAR POR LA LÍNEA</span>
             </div>
             ${order.code ? `<div style="font-size: 9px; font-weight: 900; color: #0f172a; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">CÓDIGO: ${escapeHtml(order.code)}</div>` : ''}
